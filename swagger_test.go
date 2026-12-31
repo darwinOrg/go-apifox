@@ -3,6 +3,7 @@ package apifox
 import (
 	"encoding/json"
 	"net"
+	"net/http"
 	"reflect"
 	"slices"
 	"testing"
@@ -467,6 +468,157 @@ func TestCreateSchemaForObjectDoesNotShareMutableSchema(t *testing.T) {
 	}
 	if secondRaw.Title != "" || secondRaw.Description != "" {
 		t.Fatalf("schema 不应在字段间共享可变状态: %+v", secondRaw)
+	}
+}
+
+func TestDeleteMethodUsesQueryNotBody(t *testing.T) {
+	apis := []*wrapper.RequestApi{
+		{Method: http.MethodDelete, BasePath: "/x", RelativePath: "", RequestObject: &userQuery{}, ResponseObject: &resultResp{}},
+	}
+	props := BuildSwaggerProps(&ExportSwaggerRequest{RequestApis: apis})
+	item := props.Paths.Paths["/x"]
+	if item.Delete == nil {
+		t.Fatal("DELETE 接口未生成")
+	}
+	for _, p := range item.Delete.Parameters {
+		if p.In == "body" {
+			t.Fatalf("DELETE 不应生成 body 参数: %+v", p)
+		}
+	}
+	if !hasParam(item.Delete.Parameters, "user_name", "query") {
+		t.Fatal("DELETE 应生成 query 参数")
+	}
+}
+
+func TestNilRequestAndResponseObjects(t *testing.T) {
+	apis := []*wrapper.RequestApi{
+		{Method: http.MethodGet, BasePath: "/x", RelativePath: "", RequestObject: nil, ResponseObject: nil},
+	}
+	props := BuildSwaggerProps(&ExportSwaggerRequest{RequestApis: apis})
+	item := props.Paths.Paths["/x"]
+	if item.Get == nil {
+		t.Fatal("GET 接口未生成")
+	}
+	if len(item.Get.Responses.StatusCodeResponses) != 1 {
+		t.Fatalf("nil 对象仍应生成 200 响应: %+v", item.Get.Responses)
+	}
+	if _, err := json.Marshal(props); err != nil {
+		t.Fatalf("序列化失败: %v", err)
+	}
+}
+
+func TestEmptyAndUnsupportedMethodsIgnored(t *testing.T) {
+	apis := []*wrapper.RequestApi{
+		{Method: "", BasePath: "/empty", RelativePath: ""},
+		{Method: "TRACE", BasePath: "/trace", RelativePath: ""},
+		{Method: http.MethodGet, BasePath: "/valid", RelativePath: ""},
+	}
+	props := BuildSwaggerProps(&ExportSwaggerRequest{RequestApis: apis})
+	if len(props.Paths.Paths) != 1 {
+		t.Fatalf("仅支持的方法应生成 path，实际: %+v", props.Paths.Paths)
+	}
+	if _, ok := props.Paths.Paths["/valid"]; !ok {
+		t.Fatalf("缺少有效接口路径: %+v", props.Paths.Paths)
+	}
+}
+
+func TestFieldNameFallback(t *testing.T) {
+	typ := reflect.TypeOf(struct {
+		A string `json:",omitempty"`
+		B string `json:"b,omitempty"`
+		C string
+		D string `json:"-,"`
+	}{})
+	// 项目约定：无有效 tag 名时回落到首字母小写字段名（与 go-swagger 原实现一致）。
+	if got := fieldName(typ.Field(0), tagJsonOnly); got != "a" {
+		t.Fatalf(`json:",omitempty" 应回落 a，实际 %q`, got)
+	}
+	if got := fieldName(typ.Field(1), tagJsonOnly); got != "b" {
+		t.Fatalf("应返回 b，实际 %q", got)
+	}
+	if got := fieldName(typ.Field(2), tagJsonOnly); got != "c" {
+		t.Fatalf("无 tag 应回落 c，实际 %q", got)
+	}
+	if got := fieldName(typ.Field(3), tagJsonOnly); got != "-" {
+		t.Fatalf(`json:"-," 应返回 -，实际 %q`, got)
+	}
+}
+
+func TestPathParamsPerOperation(t *testing.T) {
+	apis := []*wrapper.RequestApi{
+		{Method: http.MethodGet, BasePath: "/u/:id", RelativePath: "", RequestObject: &userQuery{}},
+		{Method: http.MethodPost, BasePath: "/u/:id", RelativePath: "", RequestObject: &bodyReq{}},
+	}
+	props := BuildSwaggerProps(&ExportSwaggerRequest{RequestApis: apis})
+	item := props.Paths.Paths["/u/{id}"]
+	if item.Get == nil || item.Post == nil {
+		t.Fatal("同路径多方法未合并")
+	}
+	if !hasParam(item.Get.Parameters, "id", "path") {
+		t.Fatal("GET 缺少 path 参数")
+	}
+	if !hasParam(item.Post.Parameters, "id", "path") {
+		t.Fatal("POST 缺少 path 参数")
+	}
+	if !hasParam(item.Post.Parameters, "body", "body") {
+		t.Fatal("POST 缺少 body 参数")
+	}
+}
+
+func TestQueryRequiredFromBinding(t *testing.T) {
+	type q struct {
+		A string `form:"a" binding:"required"`
+		B string `form:"b"`
+		C string `form:"c" binding:"required_if=D d"`
+	}
+	apis := []*wrapper.RequestApi{{Method: http.MethodGet, BasePath: "/x", RelativePath: "", RequestObject: &q{}}}
+	props := BuildSwaggerProps(&ExportSwaggerRequest{RequestApis: apis})
+	params := props.Paths.Paths["/x"].Get.Parameters
+	if a := findParam(t, params, "a", "query"); !a.Required {
+		t.Fatal("a 应为 required")
+	}
+	if b := findParam(t, params, "b", "query"); b.Required {
+		t.Fatal("b 不应 required")
+	}
+	if c := findParam(t, params, "c", "query"); !c.Required {
+		t.Fatal("c 应为 required（required_if 前缀）")
+	}
+}
+
+func TestQueryArrayParams(t *testing.T) {
+	type q struct {
+		Tags []string `form:"tags"`
+		Ids  []int64  `form:"ids"`
+	}
+	apis := []*wrapper.RequestApi{{Method: http.MethodGet, BasePath: "/x", RelativePath: "", RequestObject: &q{}}}
+	props := BuildSwaggerProps(&ExportSwaggerRequest{RequestApis: apis})
+	params := props.Paths.Paths["/x"].Get.Parameters
+
+	tags := findParam(t, params, "tags", "query")
+	if tags.Type != "array" || tags.Items == nil || tags.Items.Type != "string" || tags.CollectionFormat != "multi" {
+		t.Fatalf("tags 参数错误: %+v", tags)
+	}
+	ids := findParam(t, params, "ids", "query")
+	if ids.Type != "array" || ids.Items == nil || ids.Items.Type != "integer" || ids.CollectionFormat != "multi" {
+		t.Fatalf("ids 参数错误: %+v", ids)
+	}
+}
+
+func TestQueryNamedEmbedSkipped(t *testing.T) {
+	type inner struct {
+		X string `form:"x"`
+	}
+	type outer struct {
+		Inner inner `form:"inner"`
+	}
+	apis := []*wrapper.RequestApi{{Method: http.MethodGet, BasePath: "/x", RelativePath: "", RequestObject: &outer{}}}
+	props := BuildSwaggerProps(&ExportSwaggerRequest{RequestApis: apis})
+	params := props.Paths.Paths["/x"].Get.Parameters
+	if hasParam(params, "inner", "query") {
+		t.Fatal("嵌套对象不应作为 query 参数")
+	}
+	if hasParam(params, "x", "query") {
+		t.Fatal("命名嵌入结构体不应展平")
 	}
 }
 
