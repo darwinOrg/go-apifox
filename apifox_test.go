@@ -16,6 +16,16 @@ import (
 	"github.com/darwinOrg/go-web/wrapper"
 )
 
+// userQuery 与 resultResp 是 SyncRequestApisToApifox 的占位请求/响应对象，
+// 仅用于验证「RequestApi → OpenAPI → Apifox 导入」链路，内部结构不影响断言。
+type userQuery struct {
+	Name string `form:"user_name" json:"userName" remark:"用户名"`
+}
+
+type resultResp struct {
+	Code int `json:"code" remark:"状态码"`
+}
+
 type recordedRequest struct {
 	Method      string
 	Path        string

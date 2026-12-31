@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/darwinOrg/go-web/swagger"
 	"github.com/darwinOrg/go-web/wrapper"
 	"github.com/subosito/gotenv"
 )
@@ -179,7 +180,7 @@ func SyncRequestApisToApifox(req *SyncToApifoxRequest, requestApis []*wrapper.Re
 		return nil
 	}
 
-	swaggerProps := BuildSwaggerProps(&ExportSwaggerRequest{
+	swaggerProps := swagger.BuildSwaggerProps(&swagger.ExportSwaggerRequest{
 		Title:       req.Title,
 		Description: req.Description,
 		Version:     req.Version,
