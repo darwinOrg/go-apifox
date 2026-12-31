@@ -24,8 +24,8 @@ github.com/darwinOrg/go-monitor v0.0.13 h1:n4RGgvJY5cbYr1l2NaWixbDtLq3jr6QHGKOds
 github.com/darwinOrg/go-monitor v0.0.13/go.mod h1:kxdfpvIHcjV1DhlxBy6GmIBgLJ8d99u9wlRVe/S8bow=
 github.com/darwinOrg/go-validator-ext v0.0.12 h1:Rr+cnMNx/Qz13TUvF0n0Ann0oGKVfCylLc5LVR+CaTs=
 github.com/darwinOrg/go-validator-ext v0.0.12/go.mod h1:DCxyhYa4JSQpJChZhyQDCCQSVRQN/In5704udjmLeY0=
-github.com/darwinOrg/go-web v0.2.13 h1:pcfWvRP1cSFHR1n+mKpcDdkkjXXCB/xSa/5mSgIWA3Q=
-github.com/darwinOrg/go-web v0.2.13/go.mod h1:LZ1W6Csj/ldEI6gaHnou+va1o0zYq8ypOF58vDrCwR4=
+github.com/darwinOrg/go-web v0.3.1 h1:qMz1XLIfUq7sTArdUGNYelXJGSalN5K4utK1ZnNWNyw=
+github.com/darwinOrg/go-web v0.3.1/go.mod h1:LZ1W6Csj/ldEI6gaHnou+va1o0zYq8ypOF58vDrCwR4=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=

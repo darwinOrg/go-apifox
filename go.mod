@@ -3,7 +3,7 @@ module github.com/darwinOrg/go-apifox
 go 1.27.0
 
 require (
-	github.com/darwinOrg/go-web v0.2.13
+	github.com/darwinOrg/go-web v0.3.1
 	github.com/subosito/gotenv v1.6.0
 )
 
